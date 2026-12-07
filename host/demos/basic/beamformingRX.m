@@ -2,11 +2,6 @@
 % calibrated. Look at the calibration demo to make sure this is done. In
 % the minimum, the timing and phase offsets need to be calibrated.
 
-% Choose which is the TX and which is the RX. Configure the LOs to make
-% sure the center frequency is the same.
-sdrTx = sdr0;
-sdrRx = sdr1;
-
 % Transmit a wideband signal from one channel on the TX. On the RX, capture
 % samples, and apply the calibrations. Then, apply BF vectors for a set of
 % AoA values. Plot them out.
@@ -18,6 +13,8 @@ ntimes = 100;
 txfd = zeros(nFFT, 1);
 constellation = [1+1j 1-1j -1+1j -1-1j];
 
+sdr0.set_switches('off');
+
 scMin = -450; scMax = 450;
 for scIndex = scMin:scMax
     txfd(nFFT/2 + 1 + scIndex) = constellation(randi(4));
@@ -27,13 +24,12 @@ txtd = ifft(txfd);
 m = max(abs(txtd));
 txtd = txtd / m * 15000;
 refTxIndex = 1;
-txtdMod = zeros(nFFT, sdrTx.nch);
+txtdMod = zeros(nFFT, sdr0.nch);
 txtdMod(:, refTxIndex) = txtd;
-sdrTx.send(txtdMod);
+sdr0.send(txtdMod);
 
-rxtd = sdrRx.recv(nread, nskip, ntimes);
-rxtd = sdrRx.applyCalRxArray(rxtd);
-rxtd = sdrRx.applyCalRxIQ(rxtd);
+rxtd = sdr0.recv(nread, nskip, ntimes);
+rxtd = sdr0.applyCalRxArray(rxtd);
 
 naoa = 101;
 aoas = linspace(-1, 1, naoa);
@@ -44,7 +40,7 @@ for iaoa = 1:naoa
     aoa = aoas(iaoa);
     for itimes = 1:ntimes
         tdbf = zeros(nFFT, 1);
-        for rxIndex=1:sdrRx.nch
+        for rxIndex=1:sdr0.nch
             td = rxtd(:,itimes,rxIndex);
             tdbf = tdbf + td * exp(1j*rxIndex*pi*sin(aoa)); % Apply BF Vec
         end % rxIndex
@@ -64,11 +60,11 @@ grid on; grid minor;
 ylim([-15 0])
 
 % Stop transmitting and do a dummy read
-txtd = zeros(nFFT, sdrTx.nch);
-sdrTx.send(txtd);
-sdrRx.recv(nread, nskip, ntimes);
+txtd = zeros(nFFT, sdr0.nch);
+sdr0.send(txtd);
+sdr0.recv(nread, nskip, ntimes);
 
 % Clear workspace variables
 clear aoa aoas fd iaoa naoa p pArray refTxIndex td tdbf txtdMod;
-clear sdrTx sdrRx ans itimes m nFFT nread nskip ntimes rxIndex rxtd;
+clear ans itimes m nFFT nread nskip ntimes rxIndex rxtd;
 clear scIndex txfd txtd constellation scMax scMin;
